@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>صيدلية النسور - نظام الاشتراك</title>
+<meta name="theme-color" content="#00d4aa">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+<style>
+:root {
+  --bg: #0a0f1e;
+  --surface: #111827;
+  --surface2: #1a2236;
+  --surface3: #243044;
+  --accent: #00d4aa;
+  --accent2: #0099ff;
+  --accent3: #ff6b35;
+  --danger: #ff4757;
+  --success: #2ed573;
+  --warning: #ffa502;
+  --text: #e8f0fe;
+  --text2: #8899bb;
+  --border: #1e3050;
+  --glow: 0 0 20px rgba(0,212,170,0.3);
+  --glow-blue: 0 0 20px rgba(0,153,255,0.3);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: 'Cairo', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ============ AUTH OVERLAY ============ */
+#authOverlay {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background-image:
+    radial-gradient(ellipse at 20% 20%, rgba(0,212,170,0.06) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 80%, rgba(0,153,255,0.06) 0%, transparent 50%);
+}
+#authOverlay.hidden { display: none; }
+
+.auth-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 32px;
+}
+.auth-logo-icon {
+  width: 60px; height: 60px;
+  background: linear-gradient(135deg, #0a2a1f, #0d3b2a);
+  border: 2px solid var(--accent);
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  box-shadow: var(--glow);
+}
+.auth-logo-text h1 {
+  font-size: 1.4rem;
+  font-weight: 900;
+  color: var(--accent);
+  line-height: 1;
+}
+.auth-logo-text p {
+  font-size: 0.75rem;
+  color: var(--text2);
+  margin-top: 2px;
+}
+
+.auth-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 32px;
+  width: 100%;
+  max-width: 420px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+}
+.auth-tabs {
+  display: flex;
+  gap: 0;
+  background: var(--surface2);
+  border-radius: 10px;
+  padding: 4px;
+  margin-bottom: 24px;
+}
+.auth-tab {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--text2);
+  padding: 8px 0;
+  border-radius: 8px;
+  font-family: 'Cairo', sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.auth-tab.active {
+  background: var(--accent);
+  color: #000;
+}
+
+.form-group { margin-bottom: 16px; }
+.form-label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text2);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.form-input {
+  width: 100%;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  color: var(--text);
+  font-family: 'Cairo', sans-serif;
+  font-size: 0.95rem;
+  outline: none;
+  transition: all 0.2s;
+}
+.form-input:focus {
+  border-color: var(--accent);
+  box-shadow: var(--glow);
+}
+.form-input::placeholder { color: var(--text2); }
+
+.auth-btn {
+  width: 100%;
+  background: linear-gradient(135deg, var(--accent), #00b894);
+  border: none;
+  color: #000;
+  padding: 14px;
+  border-radius: 10px;
+  font-family: 'Cairo', sans-serif;
+  font-weight: 900;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-top: 4px;
+}
+.auth-btn:hover { box-shadow: var(--glow); transform: translateY(-1px); }
+.auth-btn:active { transform: scale(0.98); }
+.auth-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+.auth-error {
+  background: rgba(255,71,87,0.1);
+  border: 1px solid rgba(255,71,87,0.3);
+  border-radius: 8px;
+  padding: 10px 14px;
+  color: var(--danger);
+  font-size: 0.85rem;
+  margin-bottom: 14px;
+  display: none;
+}
+.auth-error.show { display: block; }
+
+.auth-divider {
+  text-align: center;
+  color: var(--text2);
+  font-size: 0.8rem;
+  margin: 16px 0;
+  position: relative;
+}
+.auth-divider::before, .auth-divider::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 40%;
+  height: 1px;
+  background: var(--border);
+}
+.auth-divider::before { right: 0; }
+.auth-divider::after { left: 0; }
+
+/* ============ SUBSCRIPTION OVERLAY ============ */
+#subscriptionOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.85);
+  backdrop-filter: blur(10px);
+  z-index: 9998;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+#subscriptionOverlay.hidden { display: none; }
+
+.sub-modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 36px 32px;
+  width: 100%;
+  max-width: 680px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 30px 80px rgba(0,0,0,0.6);
+}
+.sub-title {
+  text-align: center;
+  font-size: 1.4rem;
+  font-weight: 900;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+.sub-subtitle {
+  text-align: center;
+  color: var(--text2);
+  font-size: 0.9rem;
+  margin-bottom: 28px;
+}
+
+.plans-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 24px;
+}
+@media (max-width: 600px) {
+  .plans-grid { grid-template-columns: 1fr; }
+}
+
+.plan-card {
+  background: var(--surface2);
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  padding: 24px 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.25s;
+  position: relative;
+}
+.plan-card:hover, .plan-card.selected {
+  border-color: var(--accent);
+  box-shadow: var(--glow);
+  transform: translateY(-2px);
+}
+.plan-card.popular {
+  border-color: var(--accent2);
+  box-shadow: var(--glow-blue);
+}
+.plan-badge {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--accent2);
+  color: #fff;
+  padding: 3px 14px;
+  border-radius: 20px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.plan-icon { font-size: 2rem; margin-bottom: 8px; }
+.plan-name { font-weight: 900; font-size: 1rem; margin-bottom: 4px; }
+.plan-price {
+  font-size: 1.8rem;
+  font-weight: 900;
+  color: var(--accent);
+  margin: 8px 0 4px;
+}
+.plan-price span { font-size: 0.8rem; font-weight: 400; color: var(--text2); }
+.plan-desc { font-size: 0.75rem; color: var(--text2); margin-bottom: 12px; }
+.plan-features { text-align: right; }
+.plan-feature {
+  font-size: 0.78rem;
+  color: var(--text);
+  padding: 3px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.plan-feature::before { content: '✓'; color: var(--success); font-weight: 900; flex-shrink: 0; }
+
+.sub-btn {
+  width: 100%;
+  background: linear-gradient(135deg, var(--accent2), #0077dd);
+  border: none;
+  color: #fff;
+  padding: 14px;
+  border-radius: 12px;
+  font-family: 'Cairo', sans-serif;
+  font-weight: 900;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.sub-btn:hover { box-shadow: var(--glow-blue); transform: translateY(-1px); }
+
+.trial-note {
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--text2);
+  margin-top: 14px;
+}
+
+/* ============ USER BADGE IN HEADER ============ */
+.user-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 4px 12px 4px 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+}
+.user-badge:hover { border-color: var(--accent); }
+.user-avatar {
+  width: 28px; height: 28px;
+  background: linear-gradient(135deg, var(--accent), #00b894);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: #000;
+}
+.user-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text);
+  max-width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sub-status {
+  font-size: 0.62rem;
+  color: var(--success);
+  font-weight: 600;
+}
+
+.user-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  min-width: 180px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+  display: none;
+  z-index: 200;
+  overflow: hidden;
+}
+.user-badge:hover .user-dropdown { display: block; }
+.dropdown-item {
+  padding: 10px 16px;
+  font-size: 0.85rem;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background 0.15s;
+}
+.dropdown-item:hover { background: var(--surface2); }
+.dropdown-item.danger { color: var(--danger); }
+.dropdown-divider { height: 1px; background: var(--border); }
+
+/* ============ LOADING SCREEN ============ */
+#loadingScreen {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+#loadingScreen.hidden { display: none; }
+.loading-spinner {
+  width: 50px; height: 50px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { color: var(--text2); font-size: 0.9rem; }
+
+/* ============ SUBSCRIPTION EXPIRED BANNER ============ */
+.expired-banner {
+  background: linear-gradient(135deg, rgba(255,71,87,0.15), rgba(255,71,87,0.08));
+  border: 1px solid rgba(255,71,87,0.3);
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.expired-banner.hidden { display: none; }
+.expired-text { font-size: 0.85rem; color: var(--danger); font-weight: 600; }
+.renew-btn {
+  background: var(--danger);
+  border: none;
+  color: #fff;
+  padding: 6px 16px;
+  border-radius: 8px;
+  font-family: 'Cairo', sans-serif;
+  font-weight: 700;
+  font-size: 0.8rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* ============ PAYMENT MODAL ============ */
+#paymentModal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(8px);
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  display: none;
+}
+#paymentModal.show { display: flex; }
+
+.payment-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 32px;
+  width: 100%;
+  max-width: 480px;
+  text-align: center;
+}
+.payment-card h2 { font-size: 1.3rem; font-weight: 900; margin-bottom: 8px; }
+.payment-card .plan-amount {
+  font-size: 2.5rem;
+  font-weight: 900;
+  color: var(--accent);
+  margin: 16px 0;
+}
+.payment-methods {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 20px 0;
+}
+.payment-method {
+  background: var(--surface2);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+}
+.payment-method:hover, .payment-method.selected {
+  border-color: var(--accent);
+  box-shadow: var(--glow);
+}
+.payment-method-icon { font-size: 1.8rem; margin-bottom: 6px; }
+.payment-method-name { font-size: 0.82rem; font-weight: 700; }
+
+.card-form { text-align: right; }
+.card-input-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.confirm-pay-btn {
+  width: 100%;
+  background: linear-gradient(135deg, var(--success), #1db954);
+  border: none;
+  color: #000;
+  padding: 14px;
+  border-radius: 12px;
+  font-family: 'Cairo', sans-serif;
+  font-weight: 900;
+  font-size: 1rem;
+  cursor: pointer;
+  margin-top: 16px;
+  transition: all 0.2s;
+}
+.confirm-pay-btn:hover { box-shadow: 0 0 20px rgba(46,213,115,0.4); }
+.close-modal-btn {
+  background: none;
+  border: none;
+  color: var(--text2);
+  font-size: 0.85rem;
+  cursor: pointer;
+  margin-top: 12px;
+  font-family: 'Cairo', sans-serif;
+}
+
+/* ============ TOAST ============ */
+.toast-container {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.toast {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 20px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  animation: toastIn 0.3s ease, toastOut 0.3s ease 2.5s forwards;
+  pointer-events: auto;
+}
+.toast.success { border-color: var(--success); color: var(--success); }
+.toast.error { border-color: var(--danger); color: var(--danger); }
+.toast.info { border-color: var(--accent); color: var(--accent); }
+@keyframes toastIn { from { opacity:0; transform: translateY(10px); } to { opacity:1; transform: translateY(0); } }
+@keyframes toastOut { to { opacity:0; transform: translateY(-10px); } }
+
+/* ============ SECURITY LOCK (Trial Limit) ============ */
+.feature-locked {
+  position: relative;
+  pointer-events: none;
+}
+.feature-locked::after {
+  content: '🔒 اشترك للوصول';
+  position: absolute;
+  inset: 0;
+  background: rgba(10,15,30,0.85);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text2);
+  border-radius: inherit;
+  pointer-events: all;
+  cursor: pointer;
+}
+
+/* ============ APP STORE SECTION ============ */
+.appstore-section {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  margin-top: 16px;
+  text-align: center;
+}
+.appstore-section h3 { font-size: 1rem; font-weight: 700; margin-bottom: 12px; color: var(--accent); }
+.store-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.store-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #000;
+  border: 1px solid var(--border);
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: 10px;
+  font-family: 'Cairo', sans-serif;
+  font-size: 0.82rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.2s;
+}
+.store-btn:hover { border-color: var(--accent); box-shadow: var(--glow); }
+.store-btn-icon { font-size: 1.4rem; }
+.store-btn-text { text-align: right; line-height: 1.2; }
+.store-btn-sub { font-size: 0.62rem; color: #999; }
+.store-btn-name { font-weight: 700; }
+
+/* Trial badge */
+.trial-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255,165,2,0.15);
+  border: 1px solid rgba(255,165,2,0.3);
+  color: var(--warning);
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+</style>
+</head>
+<body>
+
+<!-- ===== LOADING SCREEN ===== -->
+<div id="loadingScreen">
+  <div style="font-size:2.5rem;">💊</div>
+  <div class="loading-spinner"></div>
+  <div class="loading-text">جاري التحقق من الهوية...</div>
+</div>
+
+<!-- ===== AUTH OVERLAY ===== -->
+<div id="authOverlay">
+  <div class="auth-logo">
+    <div class="auth-logo-icon">💊</div>
+    <div class="auth-logo-text">
+      <h1>صيدلية النسور</h1>
+      <p>نظام الكاشير الذكي - الفلوجة، الأنبار</p>
+    </div>
+  </div>
+
+  <div class="auth-card">
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchTab('login')">تسجيل الدخول</button>
+      <button class="auth-tab" onclick="switchTab('register')">حساب جديد</button>
+    </div>
+
+    <div id="authError" class="auth-error"></div>
+
+    <!-- Login Form -->
+    <div id="loginForm">
+      <div class="form-group">
+        <label class="form-label">البريد الإلكتروني</label>
+        <input type="email" id="loginEmail" class="form-input" placeholder="your@email.com" dir="ltr">
+      </div>
+      <div class="form-group">
+        <label class="form-label">كلمة المرور</label>
+        <input type="password" id="loginPassword" class="form-input" placeholder="••••••••" dir="ltr">
+      </div>
+      <button class="auth-btn" onclick="handleLogin()" id="loginBtn">
+        🔐 تسجيل الدخول
+      </button>
+      <div style="text-align:center;margin-top:12px;">
+        <button onclick="handleForgotPassword()" style="background:none;border:none;color:var(--text2);font-family:'Cairo',sans-serif;font-size:0.82rem;cursor:pointer;">
+          نسيت كلمة المرور؟
+        </button>
+      </div>
+    </div>
+
+    <!-- Register Form -->
+    <div id="registerForm" style="display:none;">
+      <div class="form-group">
+        <label class="form-label">اسم الصيدلية</label>
+        <input type="text" id="regPharmName" class="form-input" placeholder="صيدلية...">
+      </div>
+      <div class="form-group">
+        <label class="form-label">البريد الإلكتروني</label>
+        <input type="email" id="regEmail" class="form-input" placeholder="your@email.com" dir="ltr">
+      </div>
+      <div class="form-group">
+        <label class="form-label">كلمة المرور</label>
+        <input type="password" id="regPassword" class="form-input" placeholder="8 أحرف على الأقل" dir="ltr">
+      </div>
+      <div class="form-group">
+        <label class="form-label">تأكيد كلمة المرور</label>
+        <input type="password" id="regPasswordConfirm" class="form-input" placeholder="••••••••" dir="ltr">
+      </div>
+      <button class="auth-btn" onclick="handleRegister()" id="registerBtn">
+        🚀 إنشاء حساب مجاني
+      </button>
+      <p style="text-align:center;margin-top:12px;font-size:0.75rem;color:var(--text2);">
+        بالتسجيل توافق على <a href="#" style="color:var(--accent);">الشروط والأحكام</a>
+      </p>
+    </div>
+
+    <div class="appstore-section">
+      <h3>📱 متوفر على جميع الأجهزة</h3>
+      <div class="store-buttons">
+        <a class="store-btn" href="#" onclick="showAppStoreGuide('apple')">
+          <span class="store-btn-icon"> </span>
+          <div class="store-btn-text">
+            <div class="store-btn-sub">تنزيل من</div>
+            <div class="store-btn-name">App Store</div>
+          </div>
+        </a>
+        <a class="store-btn" href="#" onclick="showAppStoreGuide('google')">
+          <span class="store-btn-icon">▶</span>
+          <div class="store-btn-text">
+            <div class="store-btn-sub">تنزيل من</div>
+            <div class="store-btn-name">Google Play</div>
+          </div>
+        </a>
+        <a class="store-btn" href="#" onclick="showAppStoreGuide('pc')">
+          <span class="store-btn-icon">🖥</span>
+          <div class="store-btn-text">
+            <div class="store-btn-sub">تنزيل لـ</div>
+            <div class="store-btn-name">Windows / Mac</div>
+          </div>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SUBSCRIPTION OVERLAY ===== -->
+<div id="subscriptionOverlay" class="hidden">
+  <div class="sub-modal">
+    <div class="sub-title">🚀 اختر خطة اشتراكك</div>
+    <div class="sub-subtitle">ابدأ مجاناً لمدة 14 يوم — لا يلزم بطاقة</div>
+
+    <div class="plans-grid">
+      <!-- Free Plan -->
+      <div class="plan-card" onclick="selectPlan('free', this)">
+        <div class="plan-icon">🆓</div>
+        <div class="plan-name">مجاني</div>
+        <div class="plan-price">0 <span>ر.س/شهر</span></div>
+        <div class="plan-desc">للاختبار والتجربة</div>
+        <div class="plan-features">
+          <div class="plan-feature">فرع واحد</div>
+          <div class="plan-feature">100 منتج فقط</div>
+          <div class="plan-feature">50 فاتورة/شهر</div>
+          <div class="plan-feature">دعم محدود</div>
+        </div>
+      </div>
+
+      <!-- Monthly Plan -->
+      <div class="plan-card popular selected" onclick="selectPlan('monthly', this)">
+        <div class="plan-badge">الأكثر شيوعاً ⭐</div>
+        <div class="plan-icon">📅</div>
+        <div class="plan-name">شهري</div>
+        <div class="plan-price">29 <span>ر.س/شهر</span></div>
+        <div class="plan-desc">للصيدليات الصغيرة والمتوسطة</div>
+        <div class="plan-features">
+          <div class="plan-feature">فروع غير محدودة</div>
+          <div class="plan-feature">منتجات غير محدودة</div>
+          <div class="plan-feature">فواتير غير محدودة</div>
+          <div class="plan-feature">تقارير متقدمة</div>
+          <div class="plan-feature">دعم 24/7</div>
+        </div>
+      </div>
+
+      <!-- Yearly Plan -->
+      <div class="plan-card" onclick="selectPlan('yearly', this)">
+        <div class="plan-badge" style="background:var(--success);color:#000;">وفر 33% 💚</div>
+        <div class="plan-icon">📆</div>
+        <div class="plan-name">سنوي</div>
+        <div class="plan-price">239 <span>ر.س/سنة</span></div>
+        <div class="plan-desc">أفضل قيمة للمال</div>
+        <div class="plan-features">
+          <div class="plan-feature">كل مميزات الشهري</div>
+          <div class="plan-feature">نسخ احتياطي تلقائي</div>
+          <div class="plan-feature">تقارير PDF</div>
+          <div class="plan-feature">أولوية في الدعم</div>
+          <div class="plan-feature">تحديثات مجانية</div>
+        </div>
+      </div>
+    </div>
+
+    <button class="sub-btn" onclick="proceedToPayment()" id="subContinueBtn">
+      💳 متابعة الدفع — الخطة الشهرية (29 ر.س)
+    </button>
+
+    <div class="trial-note">
+      🔒 دفع آمن • يمكن الإلغاء في أي وقت • ضمان استرداد 7 أيام
+    </div>
+
+    <div style="text-align:center;margin-top:12px;">
+      <button onclick="startFreeTrial()" style="background:none;border:none;color:var(--text2);font-family:'Cairo',sans-serif;font-size:0.82rem;cursor:pointer;text-decoration:underline;">
+        ابدأ التجربة المجانية 14 يوم بدون بطاقة ←
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PAYMENT MODAL ===== -->
+<div id="paymentModal">
+  <div class="payment-card">
+    <h2>💳 إتمام الدفع</h2>
+    <div id="paymentPlanName" style="color:var(--text2);font-size:0.85rem;margin-bottom:4px;"></div>
+    <div class="plan-amount" id="paymentAmount">29 ر.س</div>
+
+    <div class="payment-methods">
+      <div class="payment-method selected" onclick="selectPayMethod('card', this)">
+        <div class="payment-method-icon">💳</div>
+        <div class="payment-method-name">بطاقة ائتمان</div>
+      </div>
+      <div class="payment-method" onclick="selectPayMethod('mada', this)">
+        <div class="payment-method-icon">🏦</div>
+        <div class="payment-method-name">مدى</div>
+      </div>
+      <div class="payment-method" onclick="selectPayMethod('stcpay', this)">
+        <div class="payment-method-icon">📱</div>
+        <div class="payment-method-name">STC Pay</div>
+      </div>
+      <div class="payment-method" onclick="selectPayMethod('applepay', this)">
+        <div class="payment-method-icon"> </div>
+        <div class="payment-method-name">Apple Pay</div>
+      </div>
+    </div>
+
+    <div class="card-form" id="cardForm">
+      <div class="form-group">
+        <label class="form-label">رقم البطاقة</label>
+        <input type="text" class="form-input" placeholder="•••• •••• •••• ••••" maxlength="19" id="cardNumber" oninput="formatCard(this)" dir="ltr">
+      </div>
+      <div class="card-input-group">
+        <div class="form-group">
+          <label class="form-label">تاريخ الانتهاء</label>
+          <input type="text" class="form-input" placeholder="MM/YY" maxlength="5" id="cardExpiry" oninput="formatExpiry(this)" dir="ltr">
+        </div>
+        <div class="form-group">
+          <label class="form-label">CVV</label>
+          <input type="password" class="form-input" placeholder="•••" maxlength="4" id="cardCVV" dir="ltr">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">اسم حامل البطاقة</label>
+        <input type="text" class="form-input" placeholder="الاسم كما يظهر على البطاقة" id="cardName" dir="ltr">
+      </div>
+    </div>
+
+    <div id="altPayForm" style="display:none;text-align:center;padding:20px 0;color:var(--text2);font-size:0.9rem;">
+      سيتم توجيهك لإتمام الدفع عبر التطبيق المحدد
+    </div>
+
+    <button class="confirm-pay-btn" onclick="processPayment()" id="confirmPayBtn">
+      🔐 تأكيد الدفع الآن
+    </button>
+    <div style="margin-top:8px;font-size:0.72rem;color:var(--text2);text-align:center;">
+      🔒 مشفر بـ SSL 256-bit • آمن ومحمي
+    </div>
+    <button class="close-modal-btn" onclick="closePaymentModal()">إلغاء</button>
+  </div>
+</div>
+
+<!-- ===== TOAST CONTAINER ===== -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ===== MAIN APP WRAPPER ===== -->
+<div id="mainApp" style="display:none;">
+  <!-- Expired banner (shown when subscription expires) -->
+  <div class="expired-banner hidden" id="expiredBanner">
+    <span class="expired-text">⚠️ انتهت صلاحية اشتراكك — بعض الميزات معطّلة</span>
+    <button class="renew-btn" onclick="showSubscriptionModal()">تجديد الآن</button>
+  </div>
+
+  <!-- 
+    ============================================
+    هنا يتم تحميل محتوى index_2.html الخاص بك
+    ============================================
+    في الإنتاج: استخدم <iframe src="index_2.html"> 
+    أو ادمج الكود مباشرة بعد التحقق من الاشتراك
+  -->
+  <div id="appContent">
+    <!-- محاكاة الكاشير للعرض -->
+    <div style="padding:20px;text-align:center;">
+      <div style="font-size:3rem;margin-bottom:16px;">✅</div>
+      <h2 style="color:var(--accent);margin-bottom:8px;">تم تسجيل الدخول بنجاح!</h2>
+      <p style="color:var(--text2);margin-bottom:20px;">مرحباً بك في صيدلية النسور — نظام الكاشير</p>
+      <div id="userInfoDisplay" style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;max-width:400px;margin:0 auto;text-align:right;">
+        <div style="margin-bottom:10px;"><strong>الاشتراك:</strong> <span id="planDisplay" style="color:var(--success);">—</span></div>
+        <div style="margin-bottom:10px;"><strong>ينتهي في:</strong> <span id="expiryDisplay" style="color:var(--warning);">—</span></div>
+        <div><strong>الحالة:</strong> <span id="statusDisplay">—</span></div>
+      </div>
+      <p style="color:var(--text2);font-size:0.82rem;margin-top:20px;">
+        📌 لدمج هذا النظام مع index_2.html الخاص بك، راجع التعليمات أدناه
+      </p>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// FIREBASE CONFIGURATION
+// استبدل بإعداداتك الحقيقية من Firebase Console
+// ============================================================
+const FIREBASE_CONFIG = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID"
+};
+
+// ============================================================
+// DEMO MODE (للتجربة بدون Firebase حقيقي)
+// اجعله false عند الاتصال بـ Firebase الحقيقي
+// ============================================================
+const DEMO_MODE = true;
+
+// ============================================================
+// STATE
+// ============================================================
+let currentUser = null;
+let userSubscription = null;
+let selectedPlan = 'monthly';
+let selectedPayMethod = 'card';
+const PLANS = {
+  free:    { name: 'مجاني',    price: 0,   days: 9999, label: 'مجاني' },
+  monthly: { name: 'شهري',     price: 29,  days: 30,   label: '29 ر.س/شهر' },
+  yearly:  { name: 'سنوي',     price: 239, days: 365,  label: '239 ر.س/سنة' },
+  trial:   { name: 'تجربة مجانية', price: 0, days: 14, label: 'تجربة' }
+};
+
+// ============================================================
+// FIREBASE INIT
+// ============================================================
+let auth, db;
+if (!DEMO_MODE) {
+  firebase.initializeApp(FIREBASE_CONFIG);
+  auth = firebase.auth();
+  db   = firebase.firestore();
+}
+
+// ============================================================
+// INIT
+// ============================================================
+window.addEventListener('load', async () => {
+  if (DEMO_MODE) {
+    // Check localStorage for demo session
+    const saved = localStorage.getItem('nasoor_demo_user');
+    if (saved) {
+      const u = JSON.parse(saved);
+      currentUser = u;
+      userSubscription = u.subscription;
+      showMainApp();
+    } else {
+      hideLoading();
+    }
+  } else {
+    auth.onAuthStateChanged(async (user) => {
+      if (user) {
+        currentUser = user;
+        await loadUserSubscription(user.uid);
+        showMainApp();
+      } else {
+        hideLoading();
+      }
+    });
+  }
+});
+
+function hideLoading() {
+  document.getElementById('loadingScreen').classList.add('hidden');
+  document.getElementById('authOverlay').classList.remove('hidden');
+}
+
+async function loadUserSubscription(uid) {
+  try {
+    const snap = await db.collection('users').doc(uid).get();
+    userSubscription = snap.data();
+  } catch(e) {
+    userSubscription = { plan: 'free', isActive: false };
+  }
+}
+
+// ============================================================
+// AUTH FUNCTIONS
+// ============================================================
+function switchTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('loginForm').style.display    = tab === 'login' ? 'block' : 'none';
+  document.getElementById('registerForm').style.display = tab === 'register' ? 'block' : 'none';
+  clearAuthError();
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById('authError');
+  el.textContent = '⚠️ ' + msg;
+  el.classList.add('show');
+}
+
+function clearAuthError() {
+  document.getElementById('authError').classList.remove('show');
+}
+
+async function handleLogin() {
+  const email    = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  clearAuthError();
+
+  if (!email || !password) return showAuthError('يرجى ملء جميع الحقول');
+
+  const btn = document.getElementById('loginBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ جاري التحقق...';
+
+  if (DEMO_MODE) {
+    await sleep(1000);
+    // Demo: accept any valid-looking credentials
+    if (password.length < 6) {
+      showAuthError('كلمة المرور يجب أن تكون 6 أحرف على الأقل');
+      btn.disabled = false; btn.textContent = '🔐 تسجيل الدخول';
+      return;
+    }
+    const demoUser = { uid: 'demo-uid', email, displayName: email.split('@')[0] };
+    const demoSub  = JSON.parse(localStorage.getItem('nasoor_sub_' + email) || 'null');
+    currentUser = demoUser;
+    userSubscription = demoSub;
+    localStorage.setItem('nasoor_demo_user', JSON.stringify({ ...demoUser, subscription: demoSub }));
+
+    if (!demoSub || !demoSub.isActive) {
+      hideLoading();
+      document.getElementById('authOverlay').classList.add('hidden');
+      document.getElementById('loadingScreen').classList.add('hidden');
+      showSubscriptionModal();
+      btn.disabled = false; btn.textContent = '🔐 تسجيل الدخول';
+    } else {
+      showMainApp();
+    }
+    return;
+  }
+
+  try {
+    const cred = await auth.signInWithEmailAndPassword(email, password);
+    await loadUserSubscription(cred.user.uid);
+    if (!userSubscription?.isActive) {
+      document.getElementById('authOverlay').classList.add('hidden');
+      showSubscriptionModal();
+    } else {
+      showMainApp();
+    }
+  } catch(e) {
+    const msgs = {
+      'auth/user-not-found': 'البريد الإلكتروني غير مسجل',
+      'auth/wrong-password': 'كلمة المرور غير صحيحة',
+      'auth/too-many-requests': 'محاولات كثيرة — جرب لاحقاً',
+      'auth/invalid-email': 'صيغة البريد الإلكتروني غير صحيحة'
+    };
+    showAuthError(msgs[e.code] || e.message);
+  }
+  btn.disabled = false; btn.textContent = '🔐 تسجيل الدخول';
+}
+
+async function handleRegister() {
+  const pharmName = document.getElementById('regPharmName').value.trim();
+  const email     = document.getElementById('regEmail').value.trim();
+  const pass      = document.getElementById('regPassword').value;
+  const passConf  = document.getElementById('regPasswordConfirm').value;
+  clearAuthError();
+
+  if (!pharmName || !email || !pass) return showAuthError('يرجى ملء جميع الحقول');
+  if (pass.length < 8) return showAuthError('كلمة المرور يجب أن تكون 8 أحرف على الأقل');
+  if (pass !== passConf) return showAuthError('كلمتا المرور غير متطابقتان');
+
+  const btn = document.getElementById('registerBtn');
+  btn.disabled = true; btn.textContent = '⏳ جاري الإنشاء...';
+
+  if (DEMO_MODE) {
+    await sleep(1200);
+    const demoUser = { uid: 'demo-' + Date.now(), email, displayName: pharmName };
+    currentUser = demoUser;
+    userSubscription = null;
+    localStorage.setItem('nasoor_demo_user', JSON.stringify({ ...demoUser, subscription: null }));
+    document.getElementById('authOverlay').classList.add('hidden');
+    document.getElementById('loadingScreen').classList.add('hidden');
+    showSubscriptionModal();
+    btn.disabled = false; btn.textContent = '🚀 إنشاء حساب مجاني';
+    return;
+  }
+
+  try {
+    const cred = await auth.createUserWithEmailAndPassword(email, pass);
+    await db.collection('users').doc(cred.user.uid).set({
+      email, pharmName,
+      plan: null, isActive: false,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      subscriptionEnd: null
+    });
+    await cred.user.updateProfile({ displayName: pharmName });
+    currentUser = cred.user;
+    userSubscription = { isActive: false };
+    document.getElementById('authOverlay').classList.add('hidden');
+    showSubscriptionModal();
+  } catch(e) {
+    const msgs = {
+      'auth/email-already-in-use': 'هذا البريد الإلكتروني مسجّل مسبقاً',
+      'auth/weak-password': 'كلمة المرور ضعيفة جداً',
+      'auth/invalid-email': 'صيغة البريد الإلكتروني غير صحيحة'
+    };
+    showAuthError(msgs[e.code] || e.message);
+  }
+  btn.disabled = false; btn.textContent = '🚀 إنشاء حساب مجاني';
+}
+
+async function handleForgotPassword() {
+  const email = document.getElementById('loginEmail').value.trim();
+  if (!email) return showAuthError('أدخل بريدك الإلكتروني أولاً');
+  if (DEMO_MODE) { showToast('📧 تم إرسال رابط استعادة كلمة المرور (وضع التجربة)', 'info'); return; }
+  try {
+    await auth.sendPasswordResetEmail(email);
+    showToast('📧 تم إرسال رابط استعادة كلمة المرور', 'success');
+  } catch(e) {
+    showAuthError('لم يتم العثور على هذا البريد الإلكتروني');
+  }
+}
+
+async function handleLogout() {
+  if (DEMO_MODE) {
+    localStorage.removeItem('nasoor_demo_user');
+    location.reload();
+    return;
+  }
+  await auth.signOut();
+  location.reload();
+}
+
+// ============================================================
+// SUBSCRIPTION
+// ============================================================
+function showSubscriptionModal() {
+  document.getElementById('subscriptionOverlay').classList.remove('hidden');
+}
+
+function selectPlan(plan, el) {
+  selectedPlan = plan;
+  document.querySelectorAll('.plan-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  const p = PLANS[plan];
+  const btn = document.getElementById('subContinueBtn');
+  if (plan === 'free') {
+    btn.textContent = '🆓 ابدأ الخطة المجانية';
+  } else {
+    btn.textContent = `💳 متابعة الدفع — الخطة ${p.name} (${p.price} ر.س)`;
+  }
+}
+
+function proceedToPayment() {
+  if (selectedPlan === 'free') {
+    activateSubscription('free');
+    return;
+  }
+  document.getElementById('subscriptionOverlay').classList.add('hidden');
+  const p = PLANS[selectedPlan];
+  document.getElementById('paymentPlanName').textContent = `الخطة ${p.name}`;
+  document.getElementById('paymentAmount').textContent = `${p.price} ر.س`;
+  document.getElementById('paymentModal').classList.add('show');
+}
+
+function startFreeTrial() {
+  selectedPlan = 'trial';
+  activateSubscription('trial');
+}
+
+function selectPayMethod(method, el) {
+  selectedPayMethod = method;
+  document.querySelectorAll('.payment-method').forEach(m => m.classList.remove('selected'));
+  el.classList.add('selected');
+  const isCard = method === 'card' || method === 'mada';
+  document.getElementById('cardForm').style.display    = isCard ? 'block' : 'none';
+  document.getElementById('altPayForm').style.display  = isCard ? 'none' : 'block';
+}
+
+function formatCard(input) {
+  let v = input.value.replace(/\D/g,'').substring(0,16);
+  input.value = v.replace(/(.{4})/g,'$1 ').trim();
+}
+function formatExpiry(input) {
+  let v = input.value.replace(/\D/g,'');
+  if (v.length >= 2) v = v.substring(0,2) + '/' + v.substring(2,4);
+  input.value = v;
+}
+
+async function processPayment() {
+  const btn = document.getElementById('confirmPayBtn');
+  btn.disabled = true; btn.textContent = '⏳ جاري معالجة الدفع...';
+
+  // Validate card (demo)
+  if (selectedPayMethod === 'card' || selectedPayMethod === 'mada') {
+    const num  = document.getElementById('cardNumber').value.replace(/\s/g,'');
+    const exp  = document.getElementById('cardExpiry').value;
+    const cvv  = document.getElementById('cardCVV').value;
+    const name = document.getElementById('cardName').value;
+    if (num.length < 16 || !exp || cvv.length < 3 || !name) {
+      showToast('⚠️ يرجى ملء جميع بيانات البطاقة', 'error');
+      btn.disabled = false; btn.textContent = '🔐 تأكيد الدفع الآن';
+      return;
+    }
+  }
+
+  await sleep(2000); // simulate payment processing
+
+  // In production: call your backend /api/create-checkout-session
+  // const res = await fetch('/api/create-checkout-session', {...})
+  // const { id } = await res.json()
+  // stripe.redirectToCheckout({ sessionId: id })
+
+  showToast('✅ تم الدفع بنجاح!', 'success');
+  document.getElementById('paymentModal').classList.remove('show');
+  activateSubscription(selectedPlan);
+  btn.disabled = false; btn.textContent = '🔐 تأكيد الدفع الآن';
+}
+
+async function activateSubscription(plan) {
+  const p = PLANS[plan];
+  const end = new Date(Date.now() + p.days * 86400000);
+  const subData = {
+    plan, isActive: true,
+    subscriptionEnd: end.toISOString(),
+    activatedAt: new Date().toISOString()
+  };
+  userSubscription = subData;
+
+  if (DEMO_MODE) {
+    const saved = JSON.parse(localStorage.getItem('nasoor_demo_user') || '{}');
+    saved.subscription = subData;
+    localStorage.setItem('nasoor_demo_user', JSON.stringify(saved));
+    localStorage.setItem('nasoor_sub_' + (currentUser?.email || 'demo'), JSON.stringify(subData));
+  } else {
+    try {
+      await db.collection('users').doc(currentUser.uid).update({
+        plan, isActive: true,
+        subscriptionEnd: firebase.firestore.Timestamp.fromDate(end),
+        activatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    } catch(e) { console.error(e); }
+  }
+
+  document.getElementById('subscriptionOverlay').classList.add('hidden');
+  showMainApp();
+  showToast(`🎉 تم تفعيل الخطة ${p.name} بنجاح!`, 'success');
+}
+
+function closePaymentModal() {
+  document.getElementById('paymentModal').classList.remove('show');
+  document.getElementById('subscriptionOverlay').classList.remove('hidden');
+}
+
+// ============================================================
+// MAIN APP
+// ============================================================
+function showMainApp() {
+  document.getElementById('loadingScreen').classList.add('hidden');
+  document.getElementById('authOverlay').classList.add('hidden');
+  document.getElementById('subscriptionOverlay').classList.add('hidden');
+  document.getElementById('mainApp').style.display = 'block';
+
+  updateUIForUser();
+
+  // Check if subscription expired
+  if (userSubscription?.subscriptionEnd) {
+    const endDate = new Date(userSubscription.subscriptionEnd);
+    if (endDate < new Date() && userSubscription.plan !== 'free') {
+      document.getElementById('expiredBanner').classList.remove('hidden');
+    }
+  }
+}
+
+function updateUIForUser() {
+  if (!currentUser) return;
+
+  // Update subscription display
+  const sub = userSubscription;
+  const planEl = document.getElementById('planDisplay');
+  const expEl  = document.getElementById('expiryDisplay');
+  const statEl = document.getElementById('statusDisplay');
+
+  if (planEl && sub) {
+    const p = PLANS[sub.plan] || PLANS.free;
+    planEl.textContent = p.name;
+    if (sub.subscriptionEnd) {
+      const d = new Date(sub.subscriptionEnd);
+      expEl.textContent = d.toLocaleDateString('ar-IQ', { year:'numeric', month:'long', day:'numeric' });
+    } else {
+      expEl.textContent = 'غير محدود';
+    }
+    if (sub.isActive) {
+      statEl.innerHTML = '<span style="color:var(--success);">✅ نشط</span>';
+    } else {
+      statEl.innerHTML = '<span style="color:var(--danger);">❌ غير نشط</span>';
+    }
+  }
+}
+
+// ============================================================
+// SECURITY — Protected Route Check
+// ============================================================
+function isSubscriptionActive() {
+  if (!userSubscription) return false;
+  if (!userSubscription.isActive) return false;
+  if (userSubscription.plan === 'free') return true; // free always active
+  const end = new Date(userSubscription.subscriptionEnd);
+  return end > new Date();
+}
+
+function requireSubscription(action) {
+  if (!isSubscriptionActive()) {
+    showToast('⚠️ يجب الاشتراك للوصول لهذه الميزة', 'error');
+    showSubscriptionModal();
+    return false;
+  }
+  return true;
+}
+
+// ============================================================
+// APP STORE GUIDE
+// ============================================================
+function showAppStoreGuide(store) {
+  const guides = {
+    apple: `📱 لتثبيت التطبيق على iPhone/iPad:
+    
+1️⃣ افتح Safari وتوجه للموقع
+2️⃣ اضغط زر المشاركة ⬆️ في الأسفل
+3️⃣ اختر "إضافة إلى الشاشة الرئيسية"
+4️⃣ اضغط "إضافة" ✅
+
+للنشر على App Store الرسمي: تواصل معنا`,
+    google: `📱 لتثبيت التطبيق على Android:
+    
+1️⃣ افتح Chrome وتوجه للموقع
+2️⃣ اضغط قائمة ⋮ في الأعلى
+3️⃣ اختر "إضافة إلى الشاشة الرئيسية"
+4️⃣ اضغط "إضافة" ✅
+
+للنشر على Google Play: تواصل معنا`,
+    pc: `🖥️ لتثبيت التطبيق على الكمبيوتر:
+    
+Chrome/Edge:
+1️⃣ افتح الموقع في المتصفح
+2️⃣ ابحث عن أيقونة التثبيت ⊕ في شريط العنوان
+3️⃣ اضغط "تثبيت"
+
+أو: قائمة ⋮ ← "تثبيت النسور كاشير"`
+  };
+  alert(guides[store]);
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+function showToast(msg, type = 'info') {
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+// ============================================================
+// UTILS
+// ============================================================
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+</script>
+
+<!-- 
+=============================================================
+📋 دليل الدمج مع index_2.html الخاص بك
+=============================================================
+
+الطريقة 1 — أبسط طريقة (iframe):
+في mainApp div، استبدل #appContent بـ:
+  <iframe src="index_2.html" style="width:100%;height:100vh;border:none;" id="appFrame"></iframe>
+وأضف بعد تفعيل الاشتراك:
+  document.getElementById('appFrame').src = 'index_2.html';
+
+الطريقة 2 — دمج كامل:
+1. انسخ كل CSS من index_2.html وضعه في <style>
+2. انسخ HTML body من index_2.html وضعه داخل #appContent  
+3. انسخ كل JavaScript وضعه قبل </body>
+4. أضف في بداية كل دالة حساسة: if(!requireSubscription()) return;
+
+الطريقة 3 — Next.js/React للنشر على المتاجر:
+راجع ملف README المرفق
+
+=============================================================
+-->
+</body>
+</html>
